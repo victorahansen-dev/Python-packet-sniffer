@@ -105,3 +105,44 @@ But what are big/little endians?
 - Example: 0x0800 is stored as 08 00 in big-endian and 00 08 in little-endian.
 
 - Side note: the tutorial returns socket.htons(proto), which swaps the two bytes again on little-endian computers, so IPv4 (0x0800) shows up as 8. We return proto as it is, so IPv4 shows up as 0x0800 (2048), and later checks must use == 0x0800 instead of == 8.
+
+# 5. Capturing traffic
+
+## Creating the main loop
+We are going to create a loop to run infinitely listening for incoming packets. Whenever a packet is found, the loop will extract the information from the packet itself and display it to the user.
+
+## Creating the raw socket
+
+A socket is an interface that lets a program send and receive data over a network. Before the loop, we create a raw socket called conn, which lets us read whole frames from our network interface. ``socket.AF_PACKET`` makes it a link-layer socket (Linux only). A frame consists of a header, a payload and a checksum.
+
+```
+import socket
+import struct
+import textwrap
+
+
+def main():
+    conn = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
+
+# unpack ethernet frame
+def ethernet_frame(data):
+    dest_mac, src_mac, proto = struct.unpack('! 6s 6s H', data[:14])
+    return get_mac_addr(dest_mac), get_mac_addr(src_mac), proto, data[14:]
+
+# return properly formatted MAC address (ie AA:BB:CC:DD:EE:FF)
+def get_mac_addr(bytes_addr):
+    bytes_str = map('{:02x}'.format, bytes_addr)
+    return ':'.join(bytes_str).upper()
+```
+
+quick explanation of how the raw socket works
+```
+conn = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
+```
+Here:
+
+- AF_PACKET means work at the level of Ethernet frames (Linux only).
+  
+- SOCK_RAW means hand over the bytes untouched, headers included.
+  
+- ntohs(3) means capture all protocols. This byte swap is correct and should stay, unlike the htons on proto, because the socket expects the number in network byte order.
