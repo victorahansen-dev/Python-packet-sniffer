@@ -21,7 +21,7 @@ import textwrap
 # unpack ethernet frame
 def ethernet_frame(data):
     dest_mac, src_mac, proto = struct.unpack('! 6s 6s H', data[:14])
-    return get_mac_addr(dest_mac), get_mac_addr(src_mac), socket.htons(proto), data[14:]
+    return get_mac_addr(dest_mac), get_mac_addr(src_mac), proto, data[14:]
 ```
 
 Here:
@@ -36,19 +36,17 @@ Here:
 
 - The ethernet_frame function gets data passed in which listens to the network for packets. Whenever a packet is found, we pass it into the function which will unpack the packet itself to reveal what the binary is.
 
+- We see data flowing through where we then pass it into this function.
+
 ## Unpacking the first 14 bytes
 
-To proceed, grab the first 14 bytes and unpack it using ``struct.unpack``, as they will give us the destination, the source and the type.
+- Once we do so, grab the first 14 bytes and unpack it, as they will give us the destination, the source and the type.
 
 - The first argument inside struct.unpack is the format. Before writing any format, we add the exclamation point. This tells Python to treat it as network data. The reason we need to state this is because the way data is stored on computers is different than the way it flows across the network.
 
 - 6s stands for 6 bytes. Here, 6s is dest_mac and src_mac, and proto is H, which is a small unsigned integer of 2 bytes. Since we only are looking at the first 14 bytes we have sniffed we then pass them in using data[:14]. The colon means to start from the beginning and then get the following 14 bytes.
 
 - dest_mac is the receiver and src_mac is the sender.
-
-## MAC addresses
-
-- Afterward, get_mac_addr takes a MAC address (dest_mac or src_mac) and converts it into a readable format."
 
 ## The payload
 
@@ -58,7 +56,47 @@ To proceed, grab the first 14 bytes and unpack it using ``struct.unpack``, as th
 
 - For instance, if you're downloading an image it could be big, while if you just send a text it might be small.
 
-# 3. Byte order
+# 3. Formatting MAC address
+
+``` Python
+import socket
+import struct
+import textwrap
+
+# unpack ethernet frame
+def ethernet_frame(data):
+    dest_mac, src_mac, proto = struct.unpack('! 6s 6s H', data[:14])
+    return get_mac_addr(dest_mac), get_mac_addr(src_mac), proto, data[14:]
+
+# return properly formatted MAC address (ie AA:BB:CC:DD:EE:FF)
+def get_mac_addr(bytes_addr):  # the MAC address as 6 bytes, which we can loop over
+    bytes_str = map('{:02x}'.format, bytes_addr)  # turn each byte into two hexadecimal digits
+    return ':'.join(bytes_str).upper()
+```
+
+Here:
+
+## The input
+
+- ``bytes_addr`` is the MAC address as 6 bytes. When Python loops over them, it gives each one as a number from 0 to 255.
+
+## Formatting each byte
+
+- map goes through the bytes one at a time and turns each into two hexadecimal digits.
+
+- In ``{:02x}``, x means hexadecimal (base 16), 2 means at least two characters wide, and 0 means pad with a zero if it is shorter. So 0 becomes 00.
+
+## Putting it together
+
+- ``join`` puts a colon between each pair, and ``upper()`` makes the letters capitals.
+
+| Step | Result |
+|---|---|
+| map | 00, 1a, 2b, 3c, 4d, ff |
+| join | 00:1a:2b:3c:4d:ff |
+| upper | 00:1A:2B:3C:4D:FF |
+
+# 4. Byte order
 
 But what are big/little endians?
 
@@ -66,4 +104,4 @@ But what are big/little endians?
 
 - Example: 0x0800 is stored as 08 00 in big-endian and 00 08 in little-endian.
 
-- Side note: socket.htons(proto) swaps the two bytes of proto on little-endian computers (and does nothing on big-endian ones). struct.unpack with ! has already read the value correctly, so this extra swap makes IPv4 (0x0800) show up as 8. The tutorial's later check relies on this.
+- Side note: the tutorial returns socket.htons(proto), which swaps the two bytes again on little-endian computers, so IPv4 (0x0800) shows up as 8. We return proto as it is, so IPv4 shows up as 0x0800 (2048), and later checks must use == 0x0800 instead of == 8.
