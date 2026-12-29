@@ -11,7 +11,7 @@ What your computer does is eventually take these ones and zero's, convert them i
 
 This would then allow us to see the data that people on the network are looking at, what kind of requests they may be making, who they're talking to and more. It can also help you manage a big network divided into multiple parts where one part may be slow, you can "sniff" all your packets and find out where the bottleneck is located.
 
-```Python
+``` Python
 import socket
 import struct
 import textwrap
