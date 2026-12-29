@@ -36,11 +36,9 @@ Here:
 
 - The ethernet_frame function gets data passed in which listens to the network for packets. Whenever a packet is found, we pass it into the function which will unpack the packet itself to reveal what the binary is.
 
-- We see data flowing through where we then pass it into this function.
-
 ## Unpacking the first 14 bytes
 
-- Once we do so, grab the first 14 bytes and unpack it, as they will give us the destination, the source and the type.
+To proceed, grab the first 14 bytes and unpack it using ``struct.unpack``, as they will give us the destination, the source and the type.
 
 - The first argument inside struct.unpack is the format. Before writing any format, we add the exclamation point. This tells Python to treat it as network data. The reason we need to state this is because the way data is stored on computers is different than the way it flows across the network.
 
