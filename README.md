@@ -115,26 +115,6 @@ We are going to create a loop to run infinitely listening for incoming packets. 
 
 A socket is an interface that lets a program send and receive data over a network. Before the loop, we create a raw socket called conn, which lets us read whole frames from our network interface. ``socket.AF_PACKET`` makes it a link-layer socket (Linux only). A frame consists of a header, a payload and a checksum.
 
-```
-import socket
-import struct
-import textwrap
-
-
-def main():
-    conn = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
-
-# unpack ethernet frame
-def ethernet_frame(data):
-    dest_mac, src_mac, proto = struct.unpack('! 6s 6s H', data[:14])
-    return get_mac_addr(dest_mac), get_mac_addr(src_mac), proto, data[14:]
-
-# return properly formatted MAC address (ie AA:BB:CC:DD:EE:FF)
-def get_mac_addr(bytes_addr):
-    bytes_str = map('{:02x}'.format, bytes_addr)
-    return ':'.join(bytes_str).upper()
-```
-
 quick explanation of how the raw socket works
 ```
 conn = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
@@ -146,3 +126,103 @@ Here:
 - SOCK_RAW means hand over the bytes untouched, headers included.
   
 - ntohs(3) means capture all protocols. This byte swap is correct and should stay, unlike the htons on proto, because the socket expects the number in network byte order.
+
+## unpacking everything
+
+```
+import socket
+import struct
+import textwrap
+
+
+def main():
+    conn = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3)) # 
+    while True:
+        raw_data, addr = conn.recvfrom(65535) 
+        dest_mac, src_mac, eth_proto, data = ethernet_frame(raw_data)
+        print('\nEthernet Frame:')
+        print('Destination: {}, Source: {}, Protocol: {}'.format(dest_mac, src_mac, eth_proto))
+
+        
+        # 
+
+# unpack ethernet frame
+def ethernet_frame(data):
+    dest_mac, src_mac, proto = struct.unpack('! 6s 6s H', data[:14])
+    return get_mac_addr(dest_mac), get_mac_addr(src_mac), proto, data[14:]
+
+# return properly formatted MAC address (ie AA:BB:CC:DD:EE:FF)
+def get_mac_addr(bytes_addr):
+    bytes_str = map('{:02x}'.format, bytes_addr)
+    return ':'.join(bytes_str).upper()
+
+main()
+```
+Here:
+
+- Whenever the socket sees a packet we receive it. When received we store the information in the variable data and address
+
+- After storing the information, we take the data that comes across the network, passing it to our function and extracting everything from dest, src mac, eth proto and data. Then storing the extracted info into usable variables.
+
+Side notes: 
+
+- socket.ntohs ensures compatability with all machines
+  
+-  addr is just the address of the source while raw_data is the actual data itself we pass into the ethernet frame
+
+So far the program sits on the network and waits for data to come across. Whenever any data does come across, it takes it and tries to figure out what it is. up to this point we can figure out the destination, the source and the ethernet protocol.
+
+# 6. Understanding IP addresses and unpacking IP packets/packet headers
+
+## IP address
+
+IP addresses is how you connect with other computers on the internet. For example, a facebook server or youtube, not just your own router. Every computer has an IP address, whenever we want to talk to another computer we need their IP address.
+
+```
+import socket
+import struct
+import textwrap
+
+
+def main():
+    conn = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.ntohs(3))
+
+    while True:
+        raw_data, addr = conn.recvfrom(65535)
+        dest_mac, src_mac, eth_proto, data = ethernet_frame(raw_data)
+        print('\nEthernet Frame:')
+        print('Destination: {}, Source: {}, Protocol: {}'.format(dest_mac, src_mac, eth_proto))
+
+# unpack ethernet frame
+def ethernet_frame(data):
+    dest_mac, src_mac, proto = struct.unpack('! 6s 6s H', data[:14])
+    return get_mac_addr(dest_mac), get_mac_addr(src_mac), proto, data[14:]
+
+# return properly formatted MAC address (ie AA:BB:CC:DD:EE:FF)
+def get_mac_addr(bytes_addr):
+    bytes_str = map('{:02x}'.format, bytes_addr)
+    return ':'.join(bytes_str).upper()
+
+# Unpack IPv4 packet
+def ipv4_packet(data):
+    version_header_length = data[0]
+    version = version_header_length >> 4 # we take the entire byte, and shift it by 4 to the right. This leaves us with only the version number
+    header_length = (version_header_length & 15)
+    ttl, proto, src, target = struct.unpack('! 8x, B B 2x 4s 4s', data[:20]) # the string is the format that our data is going to be unpacked into, and data[:20] checks from the beginning up to 20 bytes
+    return version, header_length, ttl, proto, ipv4(src), ipv4(target), data[header_length:] # since all the data sits at the end, we start at the end of the header to get all the data.
+
+# the IP packet is broken up into a header which is all the information like version, header length, ttl, protocol, source and target address along with the actual data.
+# whenever we pass data into the ipv4_packet function, it extracts all the data from the header
+
+
+# Return properly formatted IPv4 address
+def ipv4(addr):
+    return '.'.join(map(str, addr))
+
+# we take each byte of the address and use map to convert it into a string. When in a proper string format, join puts a period between each byte, which gives a properly formatted IPv4 address.
+
+main()
+```
+Here:
+
+We take the IP packet and proceed with extracting the information from the IP header, first 
